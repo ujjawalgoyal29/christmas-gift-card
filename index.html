@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yuletide – Christmas Gift Card Creator</title>
+<meta name="claude:search" content="An interactive Christmas gift card and holiday wishes creator with falling snow, twinkling string lights and a live card preview. Pick a theme, amount and message, generate a voucher code, then download the card as an image or copy the wish text. Resembles an e-card maker or holiday greeting card generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Great+Vibes&family=Plus+Jakarta+Sans:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;1,400&display=swap">
+<style>
+/* ===== 1. THEME TOKENS — edit these to rebrand for a client ===== */
+:root{
+  --bg:#0b1f16; --bg2:#14412e; --panel:rgba(255,255,255,.07); --text:#f7f0e0; --muted:#b8c6b8;
+  --gold:#e8c26a; --red:#c0392b; --line:rgba(232,194,106,.28); --ink:#1b120a;
+  --serif:'Playfair Display',Georgia,serif; --display:'Cinzel',Georgia,serif;
+  --ui:'Plus Jakarta Sans',system-ui,sans-serif; --script:'Great Vibes','Brush Script MT',cursive;
+  box-sizing:border-box; color-scheme:dark;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
+  --bg:#f8f1e2; --bg2:#e6efe6; --panel:rgba(255,255,255,.72); --text:#1f2f27; --muted:#4d5b52;
+  --gold:#8a600c; --line:rgba(20,65,46,.25); color-scheme:light;}}
+:root[data-theme="dark"]{--bg:#0b1f16;--bg2:#14412e;--panel:rgba(255,255,255,.07);--text:#f7f0e0;--muted:#b8c6b8;--gold:#e8c26a;--line:rgba(232,194,106,.28)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;font-family:var(--ui);color:var(--text);line-height:1.5;min-height:100vh;
+  background:radial-gradient(1200px 600px at 50% -10%,var(--bg2),var(--bg));background-color:var(--bg)}
+button,input,textarea,select{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:64px 18px 40px}
+h1,h2{font-family:var(--display);margin:0}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* ===== 2. ATMOSPHERE: snow canvas + string lights ===== */
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+#lights{position:fixed;left:0;right:0;top:0;height:58px;z-index:40;pointer-events:none;
+  padding-top:env(safe-area-inset-top,0px)}
+#lights svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bulb{position:absolute;width:12px;height:18px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;
+  background:var(--c);box-shadow:0 0 12px 3px var(--c);animation:tw 2.4s ease-in-out infinite;transform:translateX(-50%)}
+@keyframes tw{0%,100%{opacity:1;filter:brightness(1.15)}50%{opacity:.45;filter:brightness(.8)}}
+body.nolights #lights{display:none}
+
+/* ===== 3. HEADER / FOOTER ===== */
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:26px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{width:42px;height:42px}
+.brand h1{font-size:1.5rem;letter-spacing:.06em}
+.brand small{display:block;color:var(--muted);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.tbtn{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;cursor:pointer;font-size:.85rem;font-weight:600;
+  backdrop-filter:blur(8px);transition:.2s}
+.tbtn[aria-pressed="true"]{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+.tbtn:hover{transform:translateY(-1px)}
+.hero{text-align:center;margin:6px 0 26px}
+.hero h2{font-size:clamp(1.7rem,5vw,2.8rem);line-height:1.15}
+.hero p{color:var(--muted);max-width:560px;margin:10px auto 0}
+footer{text-align:center;color:var(--muted);font-size:.85rem;margin-top:44px;border-top:1px solid var(--line);padding-top:20px}
+footer b{color:var(--gold)}
+
+/* ===== 4. LAYOUT & FORM PANELS ===== */
+.grid{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){.grid{grid-template-columns:minmax(0,420px) minmax(0,1fr);align-items:start}.preview-col{position:sticky;top:76px}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;backdrop-filter:blur(14px);margin-bottom:16px}
+.panel h3{margin:0 0 12px;font-family:var(--display);font-size:1rem;letter-spacing:.08em;color:var(--gold)}
+label{display:block;font-size:.8rem;font-weight:600;margin:12px 0 5px;color:var(--muted)}
+input[type=text],input[type=number],textarea{width:100%;background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]) input[type=text],:root:not([data-theme="dark"]) input[type=number],:root:not([data-theme="dark"]) textarea{background:rgba(255,255,255,.8)}}
+textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:7px 13px;cursor:pointer;font-size:.85rem;font-weight:600;transition:.15s}
+.chip[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+.chip:hover{border-color:var(--gold)}
+.wish{display:block;width:100%;text-align:left;margin-top:8px;border-radius:12px;font-weight:400;line-height:1.4}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.th{border:2px solid transparent;border-radius:12px;padding:0;cursor:pointer;background:none;overflow:hidden;text-align:center;font-size:.72rem;font-weight:600}
+.th i{display:block;height:44px}
+.th span{display:block;padding:5px 2px;background:var(--panel)}
+.th[aria-pressed="true"]{border-color:var(--gold)}
+.btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;transition:.2s}
+.btn.pri{background:linear-gradient(135deg,#d8493a,#a22a1f);color:#fff;box-shadow:0 6px 18px rgba(192,57,43,.4)}
+.btn.sec{background:var(--gold);color:var(--ink)}
+.btn.ghost{background:transparent;border:1px solid var(--line)}
+.btn:hover{transform:translateY(-2px)}
+.range{display:flex;align-items:center;gap:10px;font-size:.82rem;color:var(--muted)}
+.range input{flex:1;accent-color:var(--gold)}
+.check{display:flex;gap:8px;align-items:center;font-size:.82rem;margin-top:10px;color:var(--muted)}
+
+/* ===== 5. THE GIFT CARD (sizes scale with --u = 1% of card width) ===== */
+.card-shell{container-type:inline-size}
+.card{--u:1cqw;--c1:#14412e;--c2:#0a1f16;--ac:#e8c26a;--tx:#fbf3e0;--tree:#0c2c1f;--ac2:#c0392b;
+  position:relative;aspect-ratio:12/7;border-radius:calc(var(--u)*2.2);overflow:hidden;color:var(--tx);
+  background:radial-gradient(120% 120% at 20% 0%,var(--c1),var(--c2));
+  box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 0 0 calc(var(--u)*.35) var(--ac);
+  padding:calc(var(--u)*4.2) calc(var(--u)*5);display:flex;flex-direction:column;transition:background .4s}
+.card::after{content:"";position:absolute;inset:calc(var(--u)*1.2);border:1px dashed color-mix(in srgb,var(--ac) 60%,transparent);border-radius:calc(var(--u)*1.4);pointer-events:none}
+.card .deco{position:absolute;left:0;right:0;bottom:0;width:100%;height:34%;pointer-events:none}
+.card .deco .tr{fill:var(--tree)}.card .deco .st{fill:var(--ac)}
+.card>*:not(.deco){position:relative;z-index:1}
+.top{display:flex;justify-content:space-between;gap:calc(var(--u)*2);align-items:flex-start}
+.kicker{font-family:var(--display);letter-spacing:.3em;font-size:calc(var(--u)*1.5);color:var(--ac);text-transform:uppercase}
+.ctitle{font-family:var(--display);font-weight:700;font-size:calc(var(--u)*3.9);line-height:1.15;margin:calc(var(--u)*.8) 0 0;word-break:break-word}
+.badge{flex:none;width:calc(var(--u)*16);height:calc(var(--u)*16);border-radius:50%;display:grid;place-content:center;text-align:center;
+  background:radial-gradient(circle at 30% 25%,#fff3c4,var(--ac) 55%,#a87a1f);color:#2a1a05;box-shadow:0 6px 20px rgba(0,0,0,.4),inset 0 0 0 calc(var(--u)*.4) rgba(255,255,255,.5)}
+.badge b{font-family:var(--display);font-size:calc(var(--u)*3.6);line-height:1;word-break:break-word;padding:0 calc(var(--u)*1)}
+.badge small{font-size:calc(var(--u)*1.2);letter-spacing:.18em;font-weight:700;text-transform:uppercase}
+.cmsg{flex:1;margin:calc(var(--u)*1.6) 0;font-family:var(--serif);font-style:italic;font-size:calc(var(--u)*2.2);line-height:1.45;max-width:66%;overflow:hidden;white-space:pre-wrap}
+.foot{display:flex;justify-content:space-between;align-items:flex-end;gap:calc(var(--u)*2)}
+.sig small{display:block;font-size:calc(var(--u)*1.3);letter-spacing:.2em;text-transform:uppercase;color:var(--ac)}
+.sig span{font-family:var(--script);font-size:calc(var(--u)*4.6);line-height:1.1}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:calc(var(--u)*1.7);letter-spacing:.12em;border:1px dashed var(--ac);border-radius:calc(var(--u)*.8);padding:calc(var(--u)*.8) calc(var(--u)*1.4);background:rgba(0,0,0,.18);white-space:nowrap}
+.card.frost{--tx:#1d3a2c}.card.frost .code{background:rgba(255,255,255,.5)}
+@media(max-width:640px){
+  .card{aspect-ratio:3/4;--u:1.95cqw;padding:calc(var(--u)*3.4) calc(var(--u)*3.6)}
+  .cmsg{max-width:100%}.foot{flex-wrap:wrap}
+}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.actions .btn{flex:1 1 150px}
+
+/* ===== 6. TOAST & IMAGE MODAL ===== */
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,30px);opacity:0;z-index:90;
+  background:var(--gold);color:var(--ink);padding:11px 20px;border-radius:999px;font-weight:700;transition:.3s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#modal{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.8);display:none;place-items:center;padding:20px;text-align:center}
+#modal.open{display:grid}
+#modal img{max-width:100%;max-height:70vh;border-radius:14px}
+#modal p{color:#fff;margin:12px 0}
+@media(prefers-reduced-motion:reduce){.bulb{animation:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div id="lights" aria-hidden="true"></div>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#c0392b" stroke="#e8c26a" stroke-width="2"/><path d="M24 9l8 11h-4l7 9h-6l5 8H14l5-8h-6l7-9h-4z" fill="#14412e"/><rect x="22" y="37" width="4" height="4" fill="#e8c26a"/><path d="M24 4l1.6 3.2 3.4.5-2.5 2.4.6 3.5L24 11.900l-3.100 1.700.6-3.500L19 7.700l3.400-.5z" fill="#e8c26a" transform="translate(0 -1) scale(.95) translate(1.2 0)"/></svg>
+      <div><h1>Yuletide</h1><small>Gift Card &amp; Wishes Studio</small></div>
+    </div>
+    <div class="tools" role="group" aria-label="Atmosphere controls">
+      <button class="tbtn" id="tSnow" aria-pressed="true">❄ Snow</button>
+      <button class="tbtn" id="tLights" aria-pressed="true">✦ Lights</button>
+      <button class="tbtn" id="tColor" aria-pressed="false">Gold ⇄ Multicolor</button>
+      <button class="tbtn" id="tSound" aria-pressed="false">🔕 Sound off</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h2>Make someone’s Christmas glow</h2>
+    <p>Design a personal gift card, add a heartfelt wish, then download it or share the text in seconds.</p>
+  </section>
+
+  <main class="grid">
+    <!-- ============ EDITOR ============ -->
+    <div class="editor">
+      <section class="panel" aria-labelledby="h-who">
+        <h3 id="h-who">1 · WHO &amp; WHAT</h3>
+        <label for="to">To (recipient)</label><input type="text" id="to" maxlength="30" value="Emma">
+        <label for="from">From (sender)</label><input type="text" id="from" maxlength="30" value="Uncle Nick">
+        <label for="msg">Your wish</label><textarea id="msg" maxlength="240"></textarea>
+        <div class="row" style="justify-content:space-between;color:var(--muted);font-size:.75rem;margin-top:4px"><span>Pick a style below to fill in a wish</span><span id="cnt">0/240</span></div>
+        <div class="row" id="tones" style="margin-top:10px"></div>
+        <div id="wishes"></div>
+        <label class="check"><input type="checkbox" id="append"> Append to my message instead of replacing</label>
+      </section>
+
+      <section class="panel" aria-labelledby="h-gift">
+        <h3 id="h-gift">2 · GIFT VALUE</h3>
+        <div class="row" id="amts"></div>
+        <div id="customBox" hidden><label for="custom">Custom amount ($)</label><input type="number" id="custom" min="1" max="9999" value="75"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-look">
+        <h3 id="h-look">3 · DESIGN &amp; CODE</h3>
+        <div class="themes" id="themes"></div>
+        <label for="code">Voucher code</label>
+        <div class="row" style="flex-wrap:nowrap"><input type="text" id="code" maxlength="16" style="font-family:ui-monospace,monospace;letter-spacing:.1em">
+        </div>
+        <div class="row" style="margin-top:10px"><button class="btn sec" id="gen">Generate code</button><button class="btn ghost" id="copyCode">Copy code</button></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-fx">
+        <h3 id="h-fx">ATMOSPHERE SETTINGS</h3>
+        <div class="range"><span style="width:62px">Density</span><input type="range" id="dens" min="20" max="260" value="90" aria-label="Snow density"></div>
+        <div class="range" style="margin-top:8px"><span style="width:62px">Speed</span><input type="range" id="spd" min="3" max="30" value="10" aria-label="Snow speed"></div>
+      </section>
+    </div>
+
+    <!-- ============ LIVE PREVIEW ============ -->
+    <div class="preview-col">
+      <div class="card-shell">
+        <article class="card" id="card" aria-live="polite" aria-label="Gift card preview">
+          <svg class="deco" viewBox="0 0 600 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <path class="tr" d="M0 120V96c40-10 80-4 120 0s90 8 140-2 110-8 160 0 120 8 180-2v28z"/>
+            <g class="tr"><path d="M60 100l22-52 22 52zM68 80l14-34 14 34z"/><path d="M450 102l28-66 28 66z"/><path d="M510 100l20-46 20 46z"/><path d="M20 106l16-34 16 34z"/></g>
+            <g class="st"><path d="M300 14l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M520 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M150 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><circle cx="410" cy="50" r="2"/><circle cx="220" cy="62" r="2"/><circle cx="560" cy="70" r="1.500"/></g>
+          </svg>
+          <div class="top">
+            <div><div class="kicker">Merry Christmas</div><div class="ctitle" id="pTitle"></div></div>
+            <div class="badge"><div><small id="pKick">Gift</small><br><b id="pAmt"></b></div></div>
+          </div>
+          <div class="cmsg" id="pMsg"></div>
+          <div class="foot">
+            <div class="sig"><small>With love</small><span id="pFrom"></span></div>
+            <div class="code" id="pCode"></div>
+          </div>
+        </article>
+      </div>
+      <div class="actions">
+        <button class="btn pri" id="dl">⬇ Download card (PNG)</button>
+        <button class="btn sec" id="copyText">Copy wish text</button>
+        <button class="btn ghost" id="share" hidden>Share…</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Crafted with <b>HTML · CSS · vanilla JS</b> — no libraries, no external images. Fully customizable.</p>
+    <p>Yuletide Gift Card Studio · Interactive UI sample · © 2026 · Happy holidays 🎄</p>
+  </footer>
+</div>
+<div id="toast" role="status"></div>
+<div id="modal" role="dialog" aria-label="Your card"><div><img id="mimg" alt="Your finished gift card"><p>Press and hold (or right-click) the card to save it.</p><button class="btn sec" id="mclose">Close</button></div></div>
+
+<script>
+/* ===== A. CONFIG — change presets, themes and wishes here ===== */
+const THEMES = {
+  cabin:{n:'Cozy Cabin',  c1:'#1d5a40',c2:'#0a1f16',ac:'#e8c26a',tx:'#fbf3e0',tree:'#0c2c1f',cls:''},
+  gold: {n:'Golden Starlight',c1:'#3a2a63',c2:'#120c26',ac:'#f2cf74',tx:'#fff7e0',tree:'#1c1238',cls:''},
+  frost:{n:'Frosty Pine & Red',c1:'#fffaf0',c2:'#dfeae3',ac:'#b3282d',tx:'#1d3a2c',tree:'#9dbba9',cls:'frost'}
+};
+const AMOUNTS = ['$25','$50','$100','Custom','Holiday Treat'];
+const WISHES = {
+  Heartfelt:['Wishing you a Christmas filled with love, laughter and all the little moments that make life beautiful.','You mean the world to me. May this season wrap you in warmth and joy.'],
+  Cozy:['Hot cocoa, soft blankets and twinkling lights — may your holidays feel like a warm hug.','May your fireplace crackle, your home glow and your heart feel light this Christmas.'],
+  Cheerful:['Ho ho hope you have the jolliest Christmas ever! Treat yourself – you earned it!','Sleigh the day, dance in the snow and eat all the cookies. Merry Christmas!'],
+  Corporate:['Thank you for your partnership this year. Wishing you and your team a joyful holiday season and a prosperous new year.','With sincere appreciation for your trust, we send warm seasonal greetings and best wishes for 2027.']
+};
+const S = {to:'Emma',from:'Uncle Nick',msg:WISHES.Heartfelt[0],amt:'$50',custom:'75',theme:'cabin',code:'',tone:'Heartfelt'};
+const $ = s => document.querySelector(s);
+
+/* ===== B. HELPERS ===== */
+let toastT;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2200)}
+function genCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const p=()=>Array.from({length:4},()=>c[Math.floor(Math.random()*c.length)]).join('');return `XMAS-${p()}-${p()}`}
+function amountLabel(){return S.amt==='Custom'?'$'+(parseInt(S.custom,10)||0):S.amt==='Holiday Treat'?'Treat':S.amt}
+function shareText(){return `🎄 Merry Christmas, ${S.to||'friend'}! 🎄\n\n${S.msg}\n\n🎁 Your gift: ${S.amt==='Holiday Treat'?'a Special Holiday Treat':amountLabel()}\n🔑 Voucher code: ${S.code}\n\nWith love, ${S.from||'a friend'}`}
+async function copy(text,ok){
+  try{await navigator.clipboard.writeText(text)}catch(e){const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch(_){}t.remove()}
+  toast(ok);chime(true)
+}
+
+/* ===== C. RENDER — updates the live preview instantly ===== */
+function render(){
+  const t=THEMES[S.theme],c=$('#card');
+  ['c1','c2','ac','tx','tree'].forEach(k=>c.style.setProperty('--'+k,t[k]));
+  c.className='card '+t.cls;
+  $('#pTitle').textContent='For '+(S.to||'You');
+  $('#pMsg').textContent=S.msg||'Wishing you a magical Christmas!';
+  $('#pFrom').textContent=S.from||'Santa';
+  $('#pCode').textContent=S.code;
+  $('#pAmt').textContent=amountLabel();
+  $('#pKick').textContent=S.amt==='Holiday Treat'?'Special':'Gift';
+  $('#cnt').textContent=S.msg.length+'/240';
+  document.querySelectorAll('#amts .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.amt));
+  document.querySelectorAll('#themes .th').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.theme));
+  document.querySelectorAll('#tones .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.tone));
+  $('#customBox').hidden=S.amt!=='Custom';
+}
+
+/* ===== D. BUILD CONTROLS ===== */
+AMOUNTS.forEach(a=>{const b=document.createElement('button');b.className='chip';b.dataset.v=a;b.textContent=a;b.onclick=()=>{S.amt=a;render()};$('#amts').appendChild(b)});
+Object.entries(THEMES).forEach(([k,t])=>{const b=document.createElement('button');b.className='th';b.dataset.v=k;
+  b.innerHTML=`<i style="background:linear-gradient(135deg,${t.c1},${t.c2});box-shadow:inset 0 -6px 0 ${t.ac}"></i><span>${t.n}</span>`;
+  b.onclick=()=>{S.theme=k;render()};$('#themes').appendChild(b)});
+function showWishes(){
+  $('#wishes').innerHTML='';
+  WISHES[S.tone].forEach(w=>{const b=document.createElement('button');b.className='chip wish';b.textContent=w;
+    b.onclick=()=>{S.msg=($('#append').checked&&S.msg?S.msg+' ':'')+w;S.msg=S.msg.slice(0,240);$('#msg').value=S.msg;render()};$('#wishes').appendChild(b)});
+}
+Object.keys(WISHES).forEach(k=>{const b=document.createElement('button');b.className='chip';b.dataset.v=k;b.textContent=k;b.onclick=()=>{S.tone=k;showWishes();render()};$('#tones').appendChild(b)});
+
+$('#to').oninput=e=>{S.to=e.target.value;render()};
+$('#from').oninput=e=>{S.from=e.target.value;render()};
+$('#msg').oninput=e=>{S.msg=e.target.value;render()};
+$('#custom').oninput=e=>{S.custom=e.target.value;render()};
+$('#code').oninput=e=>{S.code=e.target.value.toUpperCase();render()};
+$('#gen').onclick=()=>{S.code=genCode();$('#code').value=S.code;render();chime(true);toast('New code generated ✨')};
+$('#copyCode').onclick=()=>copy(S.code,'Code copied ✔');
+$('#copyText').onclick=()=>copy(shareText(),'Wish text copied ✔');
+if(navigator.share){$('#share').hidden=false;$('#share').onclick=()=>navigator.share({title:'Christmas gift for '+S.to,text:shareText()}).catch(()=>{})}
+
+/* ===== E. PNG EXPORT — draws the card on a 1500×875 canvas ===== */
+function wrap(ctx,text,x,y,maxW,lh,maxLines){
+  const out=[];text.split('\n').forEach(par=>{let line='';par.split(' ').forEach(w=>{const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t});out.push(line)});
+  out.slice(0,maxLines).forEach((l,i)=>ctx.fillText(l,x,y+i*lh));
+}
+async function drawCard(){
+  await Promise.all(['700 40px Cinzel','italic 400 30px "Playfair Display"','60px "Great Vibes"'].map(f=>document.fonts.load(f).catch(()=>{})));
+  const W=1500,H=875,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),t=THEMES[S.theme];
+  const g=x.createRadialGradient(300,0,40,300,0,1500);g.addColorStop(0,t.c1);g.addColorStop(1,t.c2);x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle=t.tree;x.beginPath();x.moveTo(0,H);x.lineTo(0,700);x.bezierCurveTo(300,670,700,740,1000,700);x.bezierCurveTo(1200,670,1350,700,W,690);x.lineTo(W,H);x.fill();
+  [[160,780,90],[1120,790,130],[1290,785,100],[60,800,60]].forEach(([cx,by,h])=>{x.beginPath();x.moveTo(cx-h*.45,by);x.lineTo(cx,by-h*1.6);x.lineTo(cx+h*.45,by);x.fill()});
+  x.fillStyle=t.ac;[[750,610],[1300,640],[380,660],[1000,720],[560,740]].forEach(([a,b])=>{x.beginPath();x.arc(a,b,5,0,7);x.fill()});
+  x.lineWidth=8;x.strokeStyle=t.ac;x.strokeRect(4,4,W-8,H-8);x.lineWidth=2;x.setLineDash([10,8]);x.strokeRect(30,30,W-60,H-60);x.setLineDash([]);
+  x.textBaseline='alphabetic';x.textAlign='left';
+  x.fillStyle=t.ac;x.font='600 24px Cinzel, serif';if('letterSpacing' in x)x.letterSpacing='7px';x.fillText('MERRY CHRISTMAS',80,100);if('letterSpacing' in x)x.letterSpacing='0px';
+  x.fillStyle=t.tx;x.font='700 62px Cinzel, serif';x.fillText(('For '+(S.to||'You')).slice(0,24),80,180);
+  x.font='italic 400 36px "Playfair Display", Georgia, serif';wrap(x,S.msg||'Wishing you a magical Christmas!',80,270,820,54,8);
+  const bx=1230,by=210,r=130,bg=x.createRadialGradient(bx-40,by-50,10,bx,by,r);bg.addColorStop(0,'#fff3c4');bg.addColorStop(.55,t.ac);bg.addColorStop(1,'#a87a1f');
+  x.fillStyle=bg;x.beginPath();x.arc(bx,by,r,0,7);x.fill();x.textAlign='center';x.fillStyle='#2a1a05';
+  x.font='700 20px "Plus Jakarta Sans", sans-serif';x.fillText(S.amt==='Holiday Treat'?'SPECIAL':'GIFT',bx,by-40);
+  const al=amountLabel();let fs=70;x.font=`700 ${fs}px Cinzel, serif`;while(x.measureText(al).width>200&&fs>24){fs-=4;x.font=`700 ${fs}px Cinzel, serif`}x.fillText(al,bx,by+30);
+  x.textAlign='left';x.fillStyle=t.ac;x.font='600 20px "Plus Jakarta Sans", sans-serif';x.fillText('WITH LOVE',80,690);
+  x.fillStyle=t.tx;x.font='96px "Great Vibes", cursive';x.fillText((S.from||'Santa').slice(0,26),80,775);
+  x.font='600 34px ui-monospace, Menlo, monospace';const cw=x.measureText(S.code).width+56;x.strokeStyle=t.ac;x.lineWidth=2;x.setLineDash([8,6]);
+  x.strokeRect(W-80-cw,730,cw,66);x.setLineDash([]);x.fillStyle=t.tx;x.textAlign='center';x.fillText(S.code,W-80-cw/2,775);
+  return cv;
+}
+$('#dl').onclick=async()=>{
+  const cv=await drawCard(),name=`christmas-card-${(S.to||'gift').toLowerCase().replace(/[^a-z0-9]+/g,'-')}.png`;
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  let ok=false;
+  try{if(window.claude){const d=await claude.use('downloads');if(d){await d.save({filename:name,data:blob});ok=true;toast('Card saved ✔');chime(true)}}}catch(e){if(e&&e.code==='declined')return}
+  if(!ok){ /* Fallback for normal hosting & restricted viewers: classic download, then image preview */
+    try{const a=document.createElement('a');a.href=cv.toDataURL('image/png');a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){}
+    $('#mimg').src=cv.toDataURL('image/png');$('#modal').classList.add('open');chime(true);
+  }
+};
+$('#mclose').onclick=()=>$('#modal').classList.remove('open');
+
+/* ===== F. STRING LIGHTS ===== */
+let lightMode='gold';const GOLD=['#ffd36b','#ffc247','#ffe39a'],MULTI=['#ff4d4d','#ffd447','#4dd66b','#4da6ff','#ff7ad9'];
+function buildLights(){
+  const box=$('#lights'),w=innerWidth,n=Math.ceil(w/42),pts=[];box.innerHTML='';
+  for(let i=0;i<=n;i++){pts.push([i*w/n,10+10*Math.sin(i*Math.PI)*.0+ (i%2?16:6)])}
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.innerHTML=`<path d="M0 4 ${pts.map(p=>`L${p[0]} ${p[1]-6}`).join(' ')}" fill="none" stroke="#10301f" stroke-width="2.500"/>`;box.appendChild(svg);
+  const pal=lightMode==='gold'?GOLD:MULTI,off=parseFloat(getComputedStyle(box).paddingTop)||0;
+  pts.forEach((p,i)=>{const b=document.createElement('i');b.className='bulb';b.style.cssText=`left:${p[0]}px;top:${p[1]+off-2}px;--c:${pal[i%pal.length]};animation-delay:${(i*.37)%2.4}s;animation-duration:${1.8+(i%4)*.5}s`;box.appendChild(b)});
+}
+addEventListener('resize',()=>{buildLights();sizeSnow()});
+$('#tLights').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);document.body.classList.toggle('nolights',!on)};
+$('#tColor').onclick=e=>{lightMode=lightMode==='gold'?'multi':'gold';e.currentTarget.setAttribute('aria-pressed',lightMode==='multi');buildLights()};
+
+/* ===== G. SNOW (single canvas, paused when off or tab hidden) ===== */
+const cvs=$('#snow'),sx=cvs.getContext('2d');let flakes=[],snowOn=true,raf=0,wind=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function sizeSnow(){const d=Math.min(devicePixelRatio||1,2);cvs.width=innerWidth*d;cvs.height=innerHeight*d;sx.setTransform(d,0,0,d,0,0);fitFlakes()}
+function flake(top){return{x:Math.random()*innerWidth,y:top?-10:Math.random()*innerHeight,r:Math.random()*2.6+.8,v:Math.random()*.8+.4,p:Math.random()*6.28}}
+function fitFlakes(){const n=+$('#dens').value;while(flakes.length<n)flakes.push(flake(false));flakes.length=Math.min(flakes.length,n)}
+function tick(){
+  sx.clearRect(0,0,innerWidth,innerHeight);const sp=+$('#spd').value/10;sx.fillStyle='rgba(255,255,255,.88)';
+  for(const f of flakes){f.y+=f.v*sp*1.6;f.p+=.01*sp;f.x+=Math.sin(f.p)*.6*sp;
+    if(f.y>innerHeight+8){Object.assign(f,flake(true))}if(f.x>innerWidth+8)f.x=-8;if(f.x<-8)f.x=innerWidth+8;
+    sx.beginPath();sx.arc(f.x,f.y,f.r,0,6.283);sx.fill()}
+  raf=requestAnimationFrame(tick);
+}
+function snowState(){cancelAnimationFrame(raf);sx.clearRect(0,0,innerWidth,innerHeight);if(snowOn&&!document.hidden)raf=requestAnimationFrame(tick)}
+$('#tSnow').onclick=e=>{snowOn=!snowOn;e.currentTarget.setAttribute('aria-pressed',snowOn);snowState()};
+$('#dens').oninput=fitFlakes;
+document.addEventListener('visibilitychange',snowState);
+if(reduce||innerWidth<600){$('#dens').value=reduce?30:55}
+
+/* ===== H. SOUND (Web Audio bell — muted until the user opts in) ===== */
+let actx=null,soundOn=false;
+function bell(freq,when,vol){
+  [1,2.76,5.4].forEach((m,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=freq*m;
+    g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol/(i+1),when+.01);g.gain.exponentialRampToValueAtTime(.0001,when+1.6/(i+1));
+    o.connect(g).connect(actx.destination);o.start(when);o.stop(when+1.7)});
+}
+function chime(onlyIfOn){
+  if(onlyIfOn&&!soundOn)return;
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();const n=actx.currentTime;
+    [784,988,1175,1568].forEach((f,i)=>bell(f,n+i*.16,.12))}catch(e){}
+}
+$('#tSound').onclick=e=>{soundOn=!soundOn;e.currentTarget.setAttribute('aria-pressed',soundOn);e.currentTarget.textContent=soundOn?'🔔 Sound on':'🔕 Sound off';if(soundOn)chime(false)};
+
+/* ===== I. INIT ===== */
+S.code=genCode();$('#code').value=S.code;$('#msg').value=S.msg;
+showWishes();buildLights();sizeSnow();snowState();render();
+</script>
+</body>
+</html>
